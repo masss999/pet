@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pet">
+<title>Pet</title>
+<style>
+:root{--ink:#f4efe6;--mut:#8a8378;--panel:#15130f;--line:#2b2722;--ac:#ff7a59}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.5 -apple-system,"PingFang SC","Noto Sans SC",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#v{position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+#bubble{position:fixed;left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 6px);transform:translate(-50%,-10px);max-width:min(560px,86vw);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:10px 16px;font-size:18px;opacity:0;transition:opacity .3s,transform .3s;pointer-events:none;text-align:center}
+#bubble.show{opacity:1;transform:translate(-50%,0)}
+#menuBtn{position:fixed;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));width:44px;height:44px;border-radius:22px;border:0;background:transparent;color:#3a3630;font-size:22px}
+#focusBadge{position:fixed;top:max(14px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));font:600 15px -apple-system,sans-serif;color:var(--mut);display:none}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.86);display:none;align-items:center;justify-content:center;padding:20px;overflow:auto;touch-action:pan-y}
+.ov.open{display:flex}
+.card{touch-action:pan-y;-webkit-overflow-scrolling:touch;width:min(520px,100%);background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:18px;max-height:92vh;overflow:auto;-webkit-user-select:text;user-select:text}
+h1{font-size:26px;margin:0 0 6px}h2{font-size:16px;margin:16px 0 8px;color:var(--mut);font-weight:600}
+p{margin:6px 0;color:#cfc8bc}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input,select{width:100%;height:44px;border-radius:12px;border:1px solid var(--line);background:#000;color:var(--ink);font-size:16px;padding:0 12px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row>*{flex:1}
+button.b{height:48px;border-radius:14px;border:1px solid var(--line);background:#000;color:var(--ink);font-size:16px;padding:0 16px;width:100%;margin-top:10px}
+button.b.main{background:var(--ac);border-color:var(--ac);color:#1a0d08;font-weight:600}
+.bar{height:8px;border-radius:4px;background:#2b2722;overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;background:var(--ac);border-radius:4px}
+.stat{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat div{background:#000;border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.stat b{display:block;font-size:20px}
+.stat span{font-size:12px;color:var(--mut)}
+.tog{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.tog input{width:auto;height:auto;transform:scale(1.4)}
+small{color:var(--mut)}
+ul{padding-left:18px;margin:6px 0;color:#cfc8bc}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<video id="v" playsinline muted autoplay></video>
+<div id="bubble"></div>
+<div id="focusBadge"></div>
+<button id="menuBtn" aria-label="菜单">⋯</button>
+
+<div class="ov open" id="start">
+  <div class="card">
+    <h1 id="startTitle">嗨，我还没有名字</h1>
+    <p id="startText">我住在这台手机里。我会看你、听你、陪着你。</p>
+    <div id="nameBox">
+      <label for="petName">给我取个名字</label>
+      <input id="petName" maxlength="12" placeholder="例如：波波">
+      <label for="ownerName">我该怎么叫你？</label>
+      <input id="ownerName" maxlength="12" placeholder="例如：Mas">
+    </div>
+    <button class="b main" id="wakeBtn">叫醒我</button>
+    <p><small>我需要用前镜头看你、用麦克风听声音、用动作感应知道你有没有拿起我。画面和声音都只在这台手机里处理，不会录下来，也不会上传。</small></p>
+  </div>
+</div>
+
+<div class="ov" id="panel">
+  <div class="card">
+    <h1 id="pTitle">波波</h1>
+    <p id="pSub"></p>
+    <div class="stat" id="pStats"></div>
+    <h2>心情</h2>
+    <div id="pBars"></div>
+    <h2>陪伴</h2>
+    <button class="b main" id="focusBtn">陪我专注 25 分钟</button>
+    <h2>成长纪录</h2>
+    <ul id="pFirsts"></ul>
+    <h2>设置</h2>
+    <label for="sName">它的名字</label><input id="sName" maxlength="12">
+    <label for="sOwner">你的名字</label><input id="sOwner" maxlength="12">
+    <label for="sAlarm">叫我起床（页面要开着，留空 = 不用）</label><input id="sAlarm" type="time">
+    <div class="row">
+      <div><label for="sNight">几点开始想睡</label><select id="sNight"></select></div>
+      <div><label for="sMorning">几点起床</label><select id="sMorning"></select></div>
+    </div>
+    <label for="sColor">眼睛颜色</label>
+    <select id="sColor"><option value="0">暖白</option><option value="1">青蓝</option><option value="2">珊瑚橘</option><option value="3">薄荷绿</option><option value="4">樱花粉</option></select>
+    <div class="tog"><span>眼睛方向镜像<br><small>它看的方向跟你相反时，切换这个</small></span><input type="checkbox" id="sMirror"></div>
+    <div class="tog"><span>叫声<br><small>关掉就变安静</small></span><input type="checkbox" id="sSound"></div>
+    <div class="tog"><span>麦克风（听声音）<br><small>改了要重新打开页面</small></span><input type="checkbox" id="sMic"></div>
+    <h2>状态</h2>
+    <p id="pSys"><small></small></p>
+    <button class="b" id="closePanel">关闭</button>
+    <button class="b" id="resetBtn">重新开始（忘记一切）</button>
+  </div>
+</div>
+
+<script type="module">
+/* =========================================================
+   STORAGE / MEMORY
+   ========================================================= */
+const KEY = 'pet-v1';
+const DAY = 86400000;
+const now = () => Date.now();
+const today = () => new Date().toDateString();
+const D = {
+  name: '', owner: '', born: 0, affection: 0, totalSec: 0,
+  day: '', todaySec: 0, visits: 0, lastSeen: 0, greetedDay: '',
+  alarm: '', alarmDay: '', nightStart: 23, morning: 7, color: 0,
+  mirror: true, sound: true, mic: true, firsts: {}, milestones: {},
+  happy: 60, energy: 80, bored: 20
+};
+let S;
+try { S = Object.assign({}, D, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = Object.assign({}, D); }
+let lastSave = 0;
+function save(force) {
+  if (!force && now() - lastSave < 5000) return;
+  lastSave = now();
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+}
+function rollDay() { if (S.day !== today()) { S.day = today(); S.todaySec = 0; S.visits = 0; } }
+function first(key, text) {
+  if (S.firsts[key]) return;
+  S.firsts[key] = { t: now(), text };
+  save(true);
+}
+const ageDays = () => Math.floor((now() - S.born) / DAY);
+const stage = () => {
+  const d = ageDays(), a = S.affection;
+  if (d < 3 || a < 60) return 0;
+  if (d < 14 || a < 600) return 1;
+  if (d < 60 || a < 3000) return 2;
+  return 3;
+};
+const STAGES = ['宝宝', '小朋友', '少年', '大人'];
+const you = () => S.owner || '你';
+
+/* =========================================================
+   LINES (what it says)
+   ========================================================= */
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const L = {
+  hello: ['嗨～{o}！', '你来啦！', '{o}！我在这里～', '诶嘿，看到你了'],
+  morning: ['早安 {o}！今天也要加油哦', '早～昨晚睡得好吗？', '早上好！我先醒了哦'],
+  night: ['{o}，很晚了，早点睡吧', '我有点困了……', '夜深了，你还不睡吗？'],
+  back: ['你回来了！', '欢迎回来～', '等你好久了！'],
+  backLong: ['你回来了！你出去了 {t}，我好想你', '终于回来了！整整 {t} 呢', '{o}！{t} 没见了！'],
+  late: ['你今天比较晚哦', '今天比平常晚回来呢，累吗？'],
+  leave: ['要去哪里？', '早点回来哦……', '……'],
+  happy: ['嘿嘿', '好开心！', '喜欢～', '♪'],
+  pokeTooMuch: ['不要一直戳我啦！', '哼！', '我生气了哦'],
+  purr: ['呼噜呼噜……', '好舒服～', '再摸一下'],
+  dizzy: ['晕……晕了……', '世界在转……', '不要摇我！'],
+  pickup: ['哇！', '要带我去哪里？', '飞起来了！'],
+  lying: ['躺平～', '天花板好看吗？', '让我躺一下'],
+  upside: ['我倒过来了！快放好！', '头好晕……翻回来啦'],
+  startle: ['吓我一跳！', '什么声音！', '哇！'],
+  wokenNight: ['……谁吵我睡觉', '嗯……现在几点了……', '好困……'],
+  loudVoice: ['不要凶我……', '好、好可怕', '我会乖的……'],
+  listen: ['嗯嗯', '我在听', '然后呢？'],
+  sigh: ['怎么了？累了吗？', '叹气了……我陪你', '辛苦了，休息一下吧', '没事的，我在这里'],
+  yawn: ['你打哈欠了……我也想打……', '哈～啊～被你传染了'],
+  tooClose: ['太近啦！', '你的脸好大！', '看到你的毛孔了（开玩笑）'],
+  music: ['好听！', '跟着节奏～', '这首我喜欢'],
+  dark: ['好黑……我要睡了', '关灯了吗？那我睡觉咯'],
+  stretch: ['你坐了一个小时了，起来走走吧！', '伸个懒腰～你也一起！', '要不要去喝杯水？'],
+  chat: ['今天我们一起待了 {m} 分钟了', '要不要喝水？', '你今天看起来不错', '我刚刚在想你', '可以陪我一下吗？',
+         '今天有什么好事吗？', '{o}，你辛苦了', '我今天 {d} 天大了', '你笑起来很好看'],
+  bored: ['好无聊……', '有人在吗？', '陪我玩～'],
+  focusStart: ['好！我陪你，25 分钟专注！', '开始专注～我会看着你哦'],
+  focusAway: ['你去哪里了？我在等你', '快回来继续～'],
+  focusBack: ['回来了！继续加油', '好，继续！'],
+  focusDone: ['完成了！你好棒！休息 5 分钟吧', '25 分钟搞定！'],
+  breakDone: ['休息结束～要再来一轮吗？'],
+  alarm: ['起床啦！！', '{o}，起床了！', '太阳晒屁股了！'],
+  alarmDone: ['早安！你终于醒了', '早上好～'],
+  milestone: ['今天是我们认识第 {d} 天！', '第 {d} 天了，谢谢你陪我'],
+  birthday: ['今天是我的生日！我 {y} 岁了！']
+};
+function fmt(s, extra = {}) {
+  return s.replace('{o}', you()).replace('{n}', S.name || '我')
+    .replace('{m}', Math.round(S.todaySec / 60)).replace('{d}', ageDays() + 1)
+    .replace('{t}', extra.t || '').replace('{y}', extra.y || '');
+}
+
+/* =========================================================
+   BUBBLE
+   ========================================================= */
+const bubbleEl = document.getElementById('bubble');
+let bubbleT = 0, lastSaid = 0;
+function say(key, extra, sound) {
+  const arr = L[key]; if (!arr) return;
+  bubbleEl.textContent = fmt(pick(arr), extra);
+  bubbleEl.classList.add('show');
+  clearTimeout(bubbleT);
+  bubbleT = setTimeout(() => bubbleEl.classList.remove('show'), 4200);
+  lastSaid = now();
+  if (sound !== false) chirp(sound || moodSound(key));
+}
+
+/* =========================================================
+   SOUND OUTPUT (its own little language)
+   ========================================================= */
+let actx = null, selfNoiseUntil = 0;
+function moodSound(key) {
+  if (['startle', 'pickup', 'tooClose'].includes(key)) return 'surprised';
+  if (['pokeTooMuch', 'upside', 'wokenNight'].includes(key)) return 'annoyed';
+  if (['leave', 'loudVoice', 'focusAway', 'bored', 'dark'].includes(key)) return 'sad';
+  if (['purr', 'sigh', 'night'].includes(key)) return 'soft';
+  if (['alarm'].includes(key)) return 'alarm';
+  return 'happy';
+}
+function chirp(kind = 'happy') {
+  if (!actx || !S.sound) return;
+  const t0 = actx.currentTime + 0.02;
+  const base = { happy: 620, surprised: 880, annoyed: 300, sad: 420, soft: 380, alarm: 900, sleepy: 260 }[kind] || 600;
+  const n = { happy: 3, surprised: 2, annoyed: 3, sad: 2, soft: 2, alarm: 6, sleepy: 2 }[kind] || 3;
+  let t = t0;
+  for (let i = 0; i < n; i++) {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = kind === 'annoyed' ? 'square' : kind === 'alarm' ? 'triangle' : 'sine';
+    const f0 = base * (1 + (Math.random() - 0.5) * 0.25);
+    let f1 = f0;
+    if (kind === 'happy' || kind === 'surprised' || kind === 'alarm') f1 = f0 * (1.25 + Math.random() * 0.3);
+    if (kind === 'sad' || kind === 'sleepy' || kind === 'soft') f1 = f0 * 0.75;
+    const d = kind === 'soft' || kind === 'sleepy' ? 0.28 : kind === 'surprised' ? 0.08 : 0.12;
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(f1, t + d);
+    const vol = kind === 'annoyed' ? 0.05 : 0.12;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g).connect(actx.destination);
+    o.start(t); o.stop(t + d + 0.02);
+    t += d + 0.05;
+  }
+  selfNoiseUntil = now() + (t - t0) * 1000 + 400;
+}
+
+/* =========================================================
+   STATE
+   ========================================================= */
+const P = {
+  started: false,
+  face: false, fx: 0, fy: 0, fsize: 0, bl: 0, br: 0, smile: 0, jaw: 0, brow: 0, squint: 0,
+  lastFaceAt: 0, presentSince: 0, goneSince: now(), wasPresent: false,
+  sleeping: false, sleepReason: '', lastInteract: now(),
+  dark: false, darkSince: 0,
+  react: null, reactUntil: 0,
+  posture: 'normal',          // normal | lying | upside
+  dance: false, danceBeat: 0, listening: 0,
+  activity: null, activityUntil: 0, nextActivity: now() + 20000, ballX: 0, ballY: 0, ballVX: 0, ballVY: 0,
+  watchDoorUntil: 0, watchX: 0,
+  yawnStart: 0, yawnCooldown: 0,
+  focus: null,               // {phase:'focus'|'break', until, away}
+  alarmRinging: false, alarmNext: 0,
+  nextChat: now() + 120000,
+  stretchAt: 0,
+  sys: { cam: '未启动', face: '未载入', mic: '未启动', motion: '未启动' }
+};
+function react(kind, ms) { P.react = kind; P.reactUntil = now() + ms; P.lastInteract = now(); }
+function wake(reason) { if (P.sleeping) { P.sleeping = false; P.sleepReason = ''; } }
+function sleep(reason) { if (!P.sleeping) { P.sleeping = true; P.sleepReason = reason; first('sleep', '第一次在你身边睡着'); } }
+const isNight = () => { const h = new Date().getHours(); return S.nightStart > S.morning ? (h >= S.nightStart || h < S.morning) : (h >= S.nightStart && h < S.morning); };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* =========================================================
+   CAMERA + FACE TRACKING (MediaPipe, runs on the phone)
+   ========================================================= */
+const video = document.getElementById('v');
+let landmarker = null, lastDetect = 0;
+const lumCanvas = document.createElement('canvas'); lumCanvas.width = 16; lumCanvas.height = 12;
+const lumCtx = lumCanvas.getContext('2d', { willReadFrequently: true });
+let lastLum = 0;
+
+async function initFace() {
+  P.sys.face = '载入中…';
+  try {
+    let V = '', mod = null;
+    for (const ver of ['0.10.14', '0.10.3']) {     // fall back to an older release if the first fails to load
+      V = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + ver;
+      try { mod = await import(V + '/vision_bundle.mjs'); break; } catch (e) { mod = null; }
+    }
+    if (!mod) throw new Error('无法下载脸部识别程序（检查网络）');
+    const { FaceLandmarker, FilesetResolver } = mod;
+    const files = await FilesetResolver.forVisionTasks(V + '/wasm');
+    const opts = d => ({
+      baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', delegate: d },
+      runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true
+    });
+    try { landmarker = await FaceLandmarker.createFromOptions(files, opts('GPU')); P.sys.face = '运作中（GPU）'; }
+    catch (e) { landmarker = await FaceLandmarker.createFromOptions(files, opts('CPU')); P.sys.face = '运作中（CPU）'; }
+  } catch (e) {
+    P.sys.face = '载入失败：' + (e && e.message ? e.message : e);
+  }
+}
+
+function detect(t) {
+  if (!landmarker || video.readyState < 2) return;
+  const interval = P.sleeping ? 700 : 90;           // slower checks while asleep to save battery
+  if (t - lastDetect < interval) return;
+  lastDetect = t;
+  let r;
+  try { r = landmarker.detectForVideo(video, t); } catch (e) { return; }
+  if (r && r.faceLandmarks && r.faceLandmarks.length) {
+    const lm = r.faceLandmarks[0];
+    const nose = lm[1], l = lm[234], rr = lm[454];
+    let x = nose.x * 2 - 1, y = nose.y * 2 - 1;
+    if (S.mirror) x = -x;
+    P.fx = clamp(x * 1.4, -1, 1); P.fy = clamp(y * 1.4, -1, 1);
+    P.fsize = Math.hypot(l.x - rr.x, l.y - rr.y);
+    const bs = {};
+    if (r.faceBlendshapes && r.faceBlendshapes[0]) for (const c of r.faceBlendshapes[0].categories) bs[c.categoryName] = c.score;
+    // Mirror: the user's left eye shows on the viewer's left of the pet.
+    P.bl = bs.eyeBlinkLeft || 0; P.br = bs.eyeBlinkRight || 0;
+    P.smile = ((bs.mouthSmileLeft || 0) + (bs.mouthSmileRight || 0)) / 2;
+    P.jaw = bs.jawOpen || 0; P.brow = bs.browInnerUp || 0;
+    P.squint = ((bs.eyeSquintLeft || 0) + (bs.eyeSquintRight || 0)) / 2;
+    P.lastFaceAt = now();
+  }
+  // room brightness, every 2 s
+  if (t - lastLum > 2000) {
+    lastLum = t;
+    try {
+      lumCtx.drawImage(video, 0, 0, 16, 12);
+      const d = lumCtx.getImageData(0, 0, 16, 12).data;
+      let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
+      const lum = s / (d.length / 4);
+      if (lum < 18) { if (!P.dark) { P.dark = true; P.darkSince = now(); } } else P.dark = false;
+    } catch (e) {}
+  }
+}
+
+/* =========================================================
+   MICROPHONE (hears loud sounds, music, your voice, sighs)
+   ========================================================= */
+let analyser = null, tbuf = null;
+const A = { floor: -60, prev: -90, onsets: [], energyAvg: 0, voiceSince: 0, loudSince: 0, noiseSince: 0, noiseStartDb: 0, lastStartle: 0, lastSigh: 0, lastListen: 0 };
+function initMic(stream) {
+  try {
+    const src = actx.createMediaStreamSource(stream);
+    analyser = actx.createAnalyser(); analyser.fftSize = 2048;
+    tbuf = new Float32Array(analyser.fftSize);
+    src.connect(analyser);
+    P.sys.mic = '运作中';
+  } catch (e) { P.sys.mic = '失败：' + e.message; }
+}
+function pitchOf(buf, sr) {
+  // simple autocorrelation, 80–500 Hz
+  let best = -1, bestLag = 0;
+  const minLag = Math.floor(sr / 500), maxLag = Math.floor(sr / 80);
+  for (let lag = minLag; lag <= maxLag; lag += 2) {
+    let s = 0; for (let i = 0; i < 1024; i += 2) s += buf[i] * buf[i + lag];
+    if (s > best) { best = s; bestLag = lag; }
+  }
+  let e = 0; for (let i = 0; i < 1024; i += 2) e += buf[i] * buf[i];
+  const clarity = e > 0 ? best / e : 0;
+  return clarity > 0.55 ? sr / bestLag : 0;
+}
+function hear() {
+  if (!analyser) return;
+  analyser.getFloatTimeDomainData(tbuf);
+  let s = 0; for (let i = 0; i < tbuf.length; i++) s += tbuf[i] * tbuf[i];
+  const rms = Math.sqrt(s / tbuf.length), db = 20 * Math.log10(rms + 1e-9);
+  const t = now();
+  if (t < selfNoiseUntil) { A.prev = db; return; }   // ignore its own chirps
+  // adaptive background level
+  if (db < A.floor + 6) A.floor = A.floor * 0.97 + db * 0.03; else A.floor += 0.002;
+  const over = db - A.floor;
+
+  // 1) sudden loud sound → startle
+  if (over > 28 && db - A.prev > 14 && db > -35 && t - A.lastStartle > 4000) {
+    A.lastStartle = t; heardLoud();
+  }
+  // 2) beats → music detection
+  A.energyAvg = A.energyAvg * 0.95 + db * 0.05;
+  if (db > A.energyAvg + 4 && over > 12 && t - (A.onsets[A.onsets.length - 1] || 0) > 220) A.onsets.push(t);
+  A.onsets = A.onsets.filter(x => t - x < 6000);
+  if (A.onsets.length >= 9) {
+    const iv = []; for (let i = 1; i < A.onsets.length; i++) iv.push(A.onsets[i] - A.onsets[i - 1]);
+    const m = iv.reduce((a, b) => a + b, 0) / iv.length;
+    const sd = Math.sqrt(iv.reduce((a, b) => a + (b - m) ** 2, 0) / iv.length);
+    if (sd / m < 0.4 && m > 250 && m < 1000) { if (!P.dance) { P.dance = true; if (!P.sleeping) { say('music'); first('music', '第一次跟着你的音乐跳舞'); } } P.danceBeat = t; }
+  }
+  if (P.dance && t - (A.onsets[A.onsets.length - 1] || 0) > 2500) P.dance = false;
+  if (P.dance && A.onsets.length && t - A.onsets[A.onsets.length - 1] < 60) P.danceBeat = t;
+
+  // 3) your voice (pitched sound) and how loud it is
+  const pitched = over > 10 ? pitchOf(tbuf, actx.sampleRate) : 0;
+  if (pitched && !P.dance) {
+    if (!A.voiceSince) A.voiceSince = t;
+    if (over > 32) { if (!A.loudSince) A.loudSince = t; } else A.loudSince = 0;
+    if (A.loudSince && t - A.loudSince > 600 && present() && !P.sleeping) { A.loudSince = 0; react('scared', 2500); say('loudVoice'); S.happy -= 6; }
+    else if (t - A.voiceSince > 700 && present() && !P.sleeping) {
+      P.listening = t;
+      if (t - A.lastListen > 15000) { A.lastListen = t; say('listen', null, 'soft'); S.happy += 2; S.bored -= 5; }
+    }
+  } else { A.voiceSince = 0; A.loudSince = 0; }
+
+  // 4) sigh: breathy (unpitched) sound, 0.7–2.5 s, getting quieter (experimental)
+  if (!pitched && over > 8 && over < 26) {
+    if (!A.noiseSince) { A.noiseSince = t; A.noiseStartDb = db; }
+  } else if (A.noiseSince) {
+    const len = t - A.noiseSince;
+    if (len > 700 && len < 2500 && A.noiseStartDb - A.prev > 3 && present() && !P.sleeping && t - A.lastSigh > 60000) {
+      A.lastSigh = t; react('comfort', 4000); say('sigh'); first('sigh', '第一次安慰叹气的你');
+    }
+    A.noiseSince = 0;
+  }
+  A.prev = db;
+}
+function heardLoud() {
+  if (P.sleeping) {
+    if (isNight()) { wake(); react('grumpy', 4000); say('wokenNight'); setTimeout(() => { if (!present()) sleep('night'); }, 30000); }
+    else { wake(); react('startle', 1500); say('startle'); }
+  } else { react('startle', 1500); say('startle'); }
+}
+
+/* =========================================================
+   MOTION (picked up, shaken, lying flat, upside down)
+   ========================================================= */
+const M = { mags: [], still: 0, lastShake: 0, lastPick: 0, posture: 'normal', postureSince: 0, lastPostureSay: 0 };
+function onMotion(e) {
+  const g = e.accelerationIncludingGravity; if (!g || g.x == null) return;
+  const a = e.acceleration;
+  const lin = a && a.x != null ? Math.hypot(a.x, a.y, a.z) : Math.abs(Math.hypot(g.x, g.y, g.z) - 9.81);
+  const t = now();
+  M.mags.push([t, lin]); M.mags = M.mags.filter(m => t - m[0] < 1500);
+  if (lin < 0.25) { if (!M.still) M.still = t; } else if (lin > 0.6) {
+    if (M.still && t - M.still > 5000 && lin > 2 && t - M.lastPick > 8000) { M.lastPick = t; if (P.sleeping) wake(); react('surprised', 1500); say('pickup'); }
+    M.still = 0;
+  }
+  const strong = M.mags.filter(m => m[1] > 11).length;
+  if (strong >= 4 && t - M.lastShake > 4000) { M.lastShake = t; if (P.sleeping) wake(); react('dizzy', 3500); say('dizzy'); S.happy -= 3; first('dizzy', '第一次被你摇晕'); }
+  // posture relative to the screen
+  const ang = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+  let sy = g.y; // gravity along the screen's vertical axis
+  if (ang === 90) sy = -g.x; else if (ang === -90 || ang === 270) sy = g.x; else if (ang === 180) sy = -g.y;
+  let pos = 'normal';
+  if (Math.abs(g.z) > 8.6) pos = 'lying';
+  else if (sy > 6.5) pos = 'upside';
+  if (pos !== M.posture) { M.posture = pos; M.postureSince = t; }
+  if (t - M.postureSince > 700 && P.posture !== M.posture) {
+    P.posture = M.posture;
+    if (t - M.lastPostureSay > 8000 && P.posture !== 'normal' && !P.sleeping) { M.lastPostureSay = t; say(P.posture); }
+  }
+}
+
+/* =========================================================
+   TOUCH (tap, poke too much, stroke)
+   ========================================================= */
+const cv = document.getElementById('c');
+const T = { down: false, x: 0, y: 0, t: 0, dist: 0, taps: [], lastStroke: 0 };
+cv.addEventListener('pointerdown', e => { T.down = true; T.x = e.clientX; T.y = e.clientY; T.t = now(); T.dist = 0; });
+cv.addEventListener('pointermove', e => {
+  if (!T.down) return;
+  T.dist += Math.hypot(e.clientX - T.x, e.clientY - T.y); T.x = e.clientX; T.y = e.clientY;
+  if (T.dist > 160 && now() - T.lastStroke > 2500) {
+    T.lastStroke = now(); T.dist = 0;
+    if (P.sleeping) { react('purr', 2500); } else { react('purr', 3000); say('purr'); }
+    S.happy += 4; S.affection += 2; first('purr', '第一次被你摸摸');
+  }
+});
+cv.addEventListener('pointerup', () => {
+  if (!T.down) return; T.down = false;
+  if (now() - T.t > 500 || T.dist > 25) return;
+  const t = now();
+  P.lastInteract = t;
+  if (P.alarmRinging) { stopAlarm(); return; }
+  if (P.sleeping) { wake(); if (isNight()) { react('grumpy', 3000); say('wokenNight'); } else { react('surprised', 1200); say('hello'); } return; }
+  T.taps.push(t); T.taps = T.taps.filter(x => t - x < 3000);
+  if (T.taps.length >= 6) { T.taps = []; react('annoyed', 3000); say('pokeTooMuch'); S.happy -= 5; }
+  else { react('happy', 1400); chirp('happy'); S.happy += 2; S.bored -= 4; S.affection += 1; }
+});
+
+/* =========================================================
+   BRAIN (runs 10 times a second)
+   ========================================================= */
+const present = () => now() - P.lastFaceAt < 1200;
+function fmtDur(ms) {
+  const m = Math.round(ms / 60000);
+  if (m < 60) return m + ' 分钟';
+  const h = Math.floor(m / 60), r = m % 60;
+  return h + ' 小时' + (r ? ' ' + r + ' 分' : '');
+}
+function brain() {
+  const t = now(); rollDay();
+  const here = present();
+
+  // ---- arriving / leaving
+  if (here && !P.wasPresent) {
+    const gone = t - (S.lastSeen || t);
+    P.presentSince = t; S.visits++;
+    P.lastInteract = t;
+    if (P.sleeping && (!isNight() || P.sleepReason !== 'night')) wake();
+    if (!P.sleeping) {
+      const h = new Date().getHours();
+      if (S.greetedDay !== today() && h >= S.morning && h < 12) { S.greetedDay = today(); react('excited', 2500); say('morning'); }
+      else if (gone > 30 * 60000) {
+        react('excited', 3000); say('backLong', { t: fmtDur(gone) });
+        if (h >= 21 && h < 24) setTimeout(() => say('late'), 4500);
+      }
+      else if (gone > 2 * 60000) { react('happy', 2000); say('back'); }
+      else if (gone > 8000) { react('happy', 1200); chirp('happy'); }
+      if (P.focus && P.focus.away) { P.focus.away = false; say('focusBack'); }
+    }
+    first('meet', '第一次看到你');
+  }
+  if (!here && P.wasPresent) {
+    P.goneSince = t; P.watchX = P.fx; P.watchDoorUntil = t + 20000;
+    if (!P.sleeping && t - P.presentSince > 60000) setTimeout(() => { if (!present()) say('leave'); }, 3000);
+    if (P.focus && P.focus.phase === 'focus') { P.focus.away = true; setTimeout(() => { if (!present() && P.focus) say('focusAway'); }, 8000); }
+  }
+  P.wasPresent = here;
+  if (here) S.lastSeen = t;
+
+  // ---- time together, affection, needs
+  if (here) { S.todaySec += 0.1; S.totalSec += 0.1; S.affection += 0.1 / 60; S.bored -= 0.05; S.happy += 0.01; }
+  else { S.bored += P.sleeping ? 0 : 0.004; }
+  S.happy += (55 - S.happy) * 0.0002;
+  if (S.bored > 70) S.happy -= 0.004;
+  S.energy += P.sleeping ? 0.02 : -0.0012;
+  S.happy = clamp(S.happy, 0, 100); S.bored = clamp(S.bored, 0, 100); S.energy = clamp(S.energy, 0, 100);
+  if (here && P.smile > 0.5) first('smile', '第一次看到你笑');
+
+  // ---- sleep rules
+  if (!P.sleeping && !P.alarmRinging && !P.focus) {
+    if (isNight() && t - P.lastInteract > 5 * 60000 && !here) { sleep('night'); }
+    else if (P.dark && t - P.darkSince > 8000) { say('dark', null, 'sleepy'); sleep('dark'); }
+    else if (!isNight() && S.energy < 12 && !here && t - P.lastInteract > 3 * 60000) { sleep('nap'); }
+    else if (isNight() && here && t - (P.lastNightSay || 0) > 30 * 60000 && new Date().getHours() >= S.nightStart) { P.lastNightSay = t; say('night'); }
+  }
+  if (P.sleeping) {
+    if (P.sleepReason === 'dark' && !P.dark) wake();
+    if (P.sleepReason === 'nap' && S.energy > 60) wake();
+    if (P.sleepReason === 'night' && !isNight()) wake();
+  }
+
+  // ---- alarm
+  if (S.alarm && !P.alarmRinging && S.alarmDay !== today()) {
+    const d = new Date(), hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    if (hm === S.alarm) { S.alarmDay = today(); P.alarmRinging = true; P.alarmStart = t; P.alarmNext = 0; wake(); }
+  }
+  if (P.alarmRinging) {
+    if (t >= P.alarmNext) { P.alarmNext = t + 3500; say('alarm'); chirp('alarm'); }
+    if (here && t - P.presentSince > 3000) stopAlarm();
+    if (t - P.alarmStart > 10 * 60000) P.alarmRinging = false;
+  }
+
+  // ---- focus companion
+  if (P.focus && t >= P.focus.until) {
+    if (P.focus.phase === 'focus') { P.focus = { phase: 'break', until: t + 5 * 60000 }; react('excited', 3000); say('focusDone'); S.happy += 8; first('focus', '第一次陪你专注完成'); }
+    else { P.focus = null; say('breakDone'); }
+  }
+  const fb = document.getElementById('focusBadge');
+  if (P.focus) { const r = Math.max(0, P.focus.until - t); fb.style.display = 'block'; fb.textContent = (P.focus.phase === 'focus' ? '专注 ' : '休息 ') + Math.floor(r / 60000) + ':' + String(Math.floor(r / 1000) % 60).padStart(2, '0'); }
+  else fb.style.display = 'none';
+
+  // ---- sitting too long (not during focus)
+  if (here && !P.focus && !P.sleeping && t - P.presentSince > 60 * 60000 && t - P.stretchAt > 60 * 60000) {
+    P.stretchAt = t; react('stretch', 4000); say('stretch');
+  }
+
+  // ---- copy your yawn
+  if (here && !P.sleeping) {
+    if (P.jaw > 0.55 && P.squint > 0.25) { if (!P.yawnStart) P.yawnStart = t; }
+    else if (P.yawnStart && t - P.yawnStart > 900 && t > P.yawnCooldown) {
+      P.yawnStart = 0; P.yawnCooldown = t + 60000;
+      setTimeout(() => { react('yawn', 2600); say('yawn', null, 'sleepy'); first('yawn', '第一次被你传染打哈欠'); }, 1500);
+    } else if (P.jaw < 0.3) P.yawnStart = 0;
+  }
+  // ---- face too close
+  if (here && P.fsize > 0.62 && (!P.react || t > P.reactUntil) && t - (P.lastClose || 0) > 30000) { P.lastClose = t; react('shy', 2500); say('tooClose'); }
+
+  // ---- chatting while you are around
+  if (here && !P.sleeping && !P.focus && t > P.nextChat && t - lastSaid > 60000) {
+    P.nextChat = t + (3 + Math.random() * 6) * 60000;
+    say(S.bored > 60 ? 'bored' : 'chat');
+  }
+  if (!here && !P.sleeping && S.bored > 75 && t - lastSaid > 5 * 60000) say('bored');
+
+  // ---- idle activities when nobody is around
+  if (!here && !P.sleeping && t > P.nextActivity && t > P.watchDoorUntil) {
+    P.activity = pick(['look', 'hum', 'ball', 'doze', 'look']);
+    P.activityUntil = t + (P.activity === 'doze' ? 15000 : 9000);
+    P.nextActivity = P.activityUntil + 15000 + Math.random() * 35000;
+    if (P.activity === 'ball') { P.ballX = -0.6; P.ballY = -0.6; P.ballVX = 0.018; P.ballVY = 0; }
+    if (P.activity === 'hum') chirp('soft');
+  }
+  if (here || t > P.activityUntil) P.activity = null;
+
+  // ---- milestones and birthday
+  const dnum = ageDays() + 1;
+  if ([7, 30, 100, 200, 365].includes(dnum) && !S.milestones['d' + dnum] && here) { S.milestones['d' + dnum] = 1; react('excited', 3000); say('milestone'); }
+  const b = new Date(S.born), n = new Date();
+  if (ageDays() >= 365 && b.getDate() === n.getDate() && b.getMonth() === n.getMonth() && !S.milestones['y' + n.getFullYear()] && here) {
+    S.milestones['y' + n.getFullYear()] = 1; react('excited', 4000); say('birthday', { y: n.getFullYear() - b.getFullYear() });
+  }
+  save();
+}
+function stopAlarm() { P.alarmRinging = false; react('excited', 2500); say('alarmDone'); }
+
+/* =========================================================
+   EXPRESSION (what the face should look like right now)
+   ========================================================= */
+const F = { gx: 0, gy: 0, oL: 1, oR: 1, happy: 0, wide: 0, mouth: 0, smile: 0, mshow: 0, sad: 0, angry: 0, dim: 0, tilt: 0, scale: 1, shake: 0, blush: 0, bob: 0, lidT: 0 };
+let blinkUntil = 0, nextBlink = now() + 2000, look = { x: 0, y: 0, next: 0 };
+function target(t) {
+  const f = { gx: 0, gy: 0, oL: 1, oR: 1, happy: 0, wide: 0, mouth: 0, smile: 0, mshow: 0, sad: 0, angry: 0, dim: 0, tilt: 0, scale: 1, shake: 0, blush: 0, bob: 0, fx: {} };
+  const here = present();
+  const st = stage();
+  f.scale = [1.1, 1.04, 1, 0.97][st];
+
+  // base: idle blinking and glancing
+  if (t > nextBlink) { blinkUntil = t + 130; nextBlink = t + 2000 + Math.random() * 4500; }
+  const idleBlink = t < blinkUntil;
+  if (t > look.next) { look = { x: (Math.random() * 2 - 1) * 0.8, y: (Math.random() * 2 - 1) * 0.4, next: t + 800 + Math.random() * 2200 }; if (Math.random() < 0.35) { look.x = 0; look.y = 0; } }
+
+  if (here) {
+    f.gx = P.fx; f.gy = P.fy;
+    const bL = P.bl > 0.5 ? clamp((P.bl - 0.5) / 0.3, 0, 1) : 0, bR = P.br > 0.5 ? clamp((P.br - 0.5) / 0.3, 0, 1) : 0;
+    f.oL = 1 - bL; f.oR = 1 - bR;
+    f.happy = clamp((P.smile - 0.3) * 1.8, 0, 1); f.smile = clamp(P.smile * 1.5, 0, 1);
+    f.mouth = clamp((P.jaw - 0.12) * 1.3, 0, 1); f.mshow = (P.smile > 0.3 || P.jaw > 0.15) ? 1 : 0.6;
+    f.wide = clamp((P.brow - 0.4) * 2, 0, 1);
+    f.blush = S.happy > 75 ? 0.5 : 0;
+    if (t - P.listening < 800) { f.tilt = 0.12 * Math.sin(t / 300); f.mshow = 0.8; f.smile = Math.max(f.smile, 0.3); }
+  } else {
+    f.gx = look.x; f.gy = look.y;
+    if (t < P.watchDoorUntil) { f.gx = P.watchX * 1.1; f.gy = 0.1; f.sad = 0.4; }
+    if (idleBlink) { f.oL = f.oR = 0.05; }
+    if (S.bored > 70) { f.sad = Math.max(f.sad, 0.5); f.gy = 0.3; }
+    if (P.activity === 'hum') { f.happy = 0.4; f.smile = 0.6; f.mshow = 1; f.fx.notes = true; f.bob = Math.sin(t / 250) * 0.04; f.gx = 0.3; f.gy = -0.3; }
+    if (P.activity === 'ball') { f.fx.ball = true; f.gx = clamp(P.ballX * 1.3, -1, 1); f.gy = clamp(P.ballY * 1.3, -1, 1); f.smile = 0.5; f.mshow = 1; }
+    if (P.activity === 'doze') { f.oL = f.oR = 0.15 + 0.1 * Math.sin(t / 900); f.gy = 0.3; f.fx.zzz = true; }
+  }
+
+  if (P.dance) { f.bob = Math.sin((t - P.danceBeat) / 90) * 0.05 * Math.exp(-(t - P.danceBeat) / 300) + Math.sin(t / 240) * 0.03; f.tilt = Math.sin(t / 480) * 0.15; f.happy = Math.max(f.happy, 0.6); f.smile = 1; f.mshow = 1; f.fx.notes = true; }
+  if (P.focus && P.focus.phase === 'focus' && !here) { f.gx = P.watchX || 0.9; f.sad = 0.3; f.fx.wait = true; }
+  if (P.focus && P.focus.phase === 'focus' && here) { f.happy = Math.max(f.happy, 0.25); f.gy = Math.max(f.gy, 0.2); }
+
+  // posture from the motion sensor
+  if (P.posture === 'lying') { f.gy = -0.8; f.oL = Math.min(f.oL, 0.55); f.oR = Math.min(f.oR, 0.55); f.happy = 0.3; f.smile = 0.4; f.mshow = 0.7; }
+  if (P.posture === 'upside') { f.angry = 0.8; f.mouth = 0.4; f.mshow = 1; f.smile = -0.6; f.shake = 0.01; f.tilt = Math.PI; }
+
+  // sleeping
+  if (P.sleeping) { f.oL = f.oR = 0.07; f.gy = 0.35; f.gx = 0; f.dim = 1; f.fx.zzz = true; f.happy = 0; f.mshow = 0; f.wide = 0; f.sad = 0; }
+
+  // short reactions on top
+  if (P.react && t < P.reactUntil) {
+    switch (P.react) {
+      case 'happy': f.happy = 1; f.smile = 1; f.mshow = 1; f.oL = f.oR = Math.max(f.oL, 0.9); f.bob = Math.sin(t / 90) * 0.02; break;
+      case 'excited': f.happy = 1; f.smile = 1; f.mshow = 1; f.mouth = 0.5; f.wide = 0.4; f.bob = Math.abs(Math.sin(t / 140)) * -0.06; f.blush = 0.8; f.fx.stars = true; break;
+      case 'surprised': case 'startle': f.wide = 1; f.mouth = 0.7; f.mshow = 1; f.oL = f.oR = 1; f.shake = P.react === 'startle' ? 0.015 : 0; f.happy = 0; f.dim = 0; break;
+      case 'annoyed': f.angry = 1; f.smile = -0.8; f.mshow = 1; f.happy = 0; f.gx = 0; f.gy = 0; f.shake = 0.006; f.fx.anger = true; break;
+      case 'grumpy': f.angry = 0.6; f.oL = f.oR = 0.35; f.smile = -0.5; f.mshow = 1; f.dim = 0.5; break;
+      case 'purr': f.oL = f.oR = 0.06; f.happy = 1; f.smile = 1; f.mshow = 1; f.blush = 1; f.fx.hearts = true; f.tilt = Math.sin(t / 400) * 0.08; break;
+      case 'dizzy': f.fx.dizzy = true; f.mouth = 0.3; f.mshow = 1; f.smile = -0.2; f.tilt = Math.sin(t / 160) * 0.2; break;
+      case 'scared': f.wide = 0.6; f.sad = 0.8; f.scale *= 0.8; f.shake = 0.008; f.smile = -0.6; f.mshow = 1; f.gy = 0.3; f.fx.sweat = true; break;
+      case 'comfort': f.sad = 0.35; f.happy = 0.4; f.smile = 0.5; f.mshow = 1; f.scale *= 1.06; f.gx = present() ? P.fx : 0; f.blush = 0.6; f.fx.hearts = true; break;
+      case 'yawn': f.mouth = 1; f.mshow = 1; f.oL = f.oR = 0.12; f.smile = 0; f.tilt = -0.08; f.fx.tear = true; break;
+      case 'shy': f.blush = 1; f.happy = 0.8; f.smile = 0.6; f.mshow = 1; f.gx = 0.6; f.gy = 0.4; break;
+      case 'stretch': f.oL = f.oR = 0.06; f.happy = 0.8; f.mouth = 0.6; f.mshow = 1; f.scale *= 1 + 0.08 * Math.sin((t % 4000) / 4000 * Math.PI); break;
+    }
+  }
+  if (P.alarmRinging) { f.wide = 1; f.mouth = 0.8; f.mshow = 1; f.shake = 0.012; f.dim = 0; f.fx.notes = true; }
+  return f;
+}
+function blend(t) {
+  const g = target(t);
+  const k = (a, b, s) => a + (b - a) * s;
+  F.gx = k(F.gx, g.gx, 0.18); F.gy = k(F.gy, g.gy, 0.18);
+  F.oL = k(F.oL, g.oL, 0.55); F.oR = k(F.oR, g.oR, 0.55);
+  for (const p of ['happy', 'wide', 'mouth', 'smile', 'mshow', 'sad', 'angry', 'blush']) F[p] = k(F[p], g[p], 0.16);
+  F.dim = k(F.dim, g.dim, 0.04); F.scale = k(F.scale, g.scale, 0.12);
+  let dt = g.tilt - F.tilt; if (Math.abs(dt) > Math.PI) F.tilt = g.tilt; else F.tilt = k(F.tilt, g.tilt, 0.15);
+  F.shake = g.shake; F.bob = k(F.bob, g.bob, 0.4); F.fx = g.fx;
+}
+
+/* =========================================================
+   DRAWING
+   ========================================================= */
+const ctx = cv.getContext('2d');
+const COLORS = ['#f4efe6', '#80e8ff', '#ff7a59', '#8dffb3', '#ffb3d1'];
+let W = 0, H = 0, DPR = 1;
+function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+addEventListener('resize', resize); resize();
+function rr(x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function heart(x, y, s) { ctx.beginPath(); ctx.moveTo(x, y + s * 0.35); ctx.bezierCurveTo(x - s, y - s * 0.4, x - s * 0.45, y - s, x, y - s * 0.45); ctx.bezierCurveTo(x + s * 0.45, y - s, x + s, y - s * 0.4, x, y + s * 0.35); ctx.fill(); }
+function draw(t) {
+  const col = COLORS[S.color] || COLORS[0];
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  const u = Math.min(W, H) * F.scale;
+  const cx = W / 2 + F.gx * u * 0.14 + (Math.random() - 0.5) * F.shake * u * 2;
+  const cy = H / 2 + F.gy * u * 0.09 + F.bob * u + (Math.random() - 0.5) * F.shake * u * 2;
+  ctx.save();
+  ctx.globalAlpha = 1 - 0.6 * F.dim;
+  ctx.translate(cx, cy); ctx.rotate(F.tilt);
+  const ew = u * 0.25 * (1 + 0.15 * F.wide), eh = u * 0.33 * (1 + 0.1 * F.wide), gap = u * 0.16, ey = -u * 0.04;
+  for (const side of [-1, 1]) {
+    const ex = side * (gap / 2 + ew / 2), open = side < 0 ? F.oL : F.oR;
+    ctx.save(); ctx.translate(ex, ey);
+    if (F.fx && F.fx.dizzy) {
+      ctx.strokeStyle = col; ctx.lineWidth = u * 0.022; ctx.lineCap = 'round'; ctx.beginPath();
+      for (let a = 0; a < 14; a += 0.2) { const r = a * ew * 0.03; const x = Math.cos(a + t / 120 * side) * r, y = Math.sin(a + t / 120 * side) * r; a === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+      ctx.stroke();
+    } else {
+      const h = Math.max(eh * open, eh * 0.05), corner = ew * (0.3 + 0.2 * F.wide);
+      ctx.shadowColor = col; ctx.shadowBlur = u * 0.04;
+      ctx.fillStyle = col; rr(-ew / 2, -h / 2, ew, h, corner); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#000';
+      if (F.happy > 0.02) { ctx.beginPath(); ctx.ellipse(0, eh * (1.0 - 0.6 * F.happy), ew * 0.85, eh * 0.5, 0, 0, Math.PI * 2); ctx.fill(); }
+      const top = -eh / 2 - 2, inner = side < 0 ? ew / 2 + 2 : -ew / 2 - 2, outer = -inner;
+      if (F.angry > 0.02) { ctx.beginPath(); ctx.moveTo(outer, top); ctx.lineTo(inner, top); ctx.lineTo(inner, top + eh * 0.55 * F.angry); ctx.lineTo(outer, top + eh * 0.05 * F.angry); ctx.fill(); }
+      if (F.sad > 0.02) { ctx.beginPath(); ctx.moveTo(outer, top); ctx.lineTo(inner, top); ctx.lineTo(inner, top + eh * 0.06 * F.sad); ctx.lineTo(outer, top + eh * 0.5 * F.sad); ctx.fill(); }
+    }
+    if (F.blush > 0.02) { ctx.fillStyle = 'rgba(255,110,130,' + (0.35 * F.blush) + ')'; ctx.beginPath(); ctx.ellipse(side * ew * 0.15, eh * 0.62, ew * 0.38, eh * 0.11, 0, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  }
+  // mouth
+  if (F.mshow > 0.03) {
+    const mw = u * 0.18, mh = u * 0.06, my = eh / 2 + u * 0.1;
+    ctx.globalAlpha = (1 - 0.6 * F.dim) * F.mshow;
+    ctx.strokeStyle = col; ctx.lineWidth = u * 0.02; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(-mw / 2, my);
+    ctx.quadraticCurveTo(0, my + mh * 1.1 * F.smile + mh * 2 * F.mouth, mw / 2, my);
+    if (F.mouth > 0.05) ctx.quadraticCurveTo(0, my + mh * 1.1 * F.smile - mh * 1.0 * F.mouth, -mw / 2, my);
+    ctx.stroke();
+    ctx.globalAlpha = 1 - 0.6 * F.dim;
+  }
+  ctx.restore();
+  // effects (not rotated)
+  const fx = F.fx || {};
+  ctx.fillStyle = col; ctx.strokeStyle = col;
+  const sz = Math.min(W, H);
+  if (fx.zzz) { for (let i = 0; i < 3; i++) { const p = ((t / 2600) + i / 3) % 1; ctx.globalAlpha = (1 - p) * 0.7; ctx.font = 'bold ' + (sz * (0.05 + i * 0.012)) + 'px -apple-system,sans-serif'; ctx.fillText('z', W / 2 + sz * (0.3 + p * 0.08), H / 2 - sz * (0.22 + p * 0.15)); } }
+  if (fx.notes) { for (let i = 0; i < 2; i++) { const p = ((t / 1800) + i / 2) % 1; ctx.globalAlpha = (1 - p) * 0.8; ctx.font = (sz * 0.06) + 'px -apple-system,sans-serif'; ctx.fillText(i ? '♫' : '♪', W / 2 + sz * (0.32 - i * 0.7 + Math.sin(p * 6) * 0.03), H / 2 - sz * (0.2 + p * 0.2)); } }
+  if (fx.hearts) { ctx.fillStyle = '#ff6e8a'; for (let i = 0; i < 3; i++) { const p = ((t / 2000) + i / 3) % 1; ctx.globalAlpha = (1 - p) * 0.85; heart(W / 2 + sz * (-0.3 + i * 0.3), H / 2 - sz * (0.25 + p * 0.18), sz * 0.035); } }
+  if (fx.stars) { for (let i = 0; i < 6; i++) { const a = t / 600 + i * 1.05; ctx.globalAlpha = 0.7; ctx.font = (sz * 0.04) + 'px sans-serif'; ctx.fillText('✦', W / 2 + Math.cos(a) * sz * 0.45, H / 2 + Math.sin(a) * sz * 0.32); } }
+  if (fx.sweat) { ctx.fillStyle = '#80c8ff'; ctx.globalAlpha = 0.8; ctx.beginPath(); ctx.ellipse(W / 2 + sz * 0.33, H / 2 - sz * 0.15 + (t / 30 % 20), sz * 0.015, sz * 0.025, 0, 0, Math.PI * 2); ctx.fill(); }
+  if (fx.tear) { ctx.fillStyle = '#80c8ff'; ctx.globalAlpha = 0.8; ctx.beginPath(); ctx.ellipse(W / 2 - sz * 0.2, H / 2 + sz * 0.05, sz * 0.012, sz * 0.02, 0, 0, Math.PI * 2); ctx.fill(); }
+  if (fx.anger) { ctx.globalAlpha = 0.9; ctx.font = (sz * 0.07) + 'px sans-serif'; ctx.fillText('💢', W / 2 + sz * 0.3, H / 2 - sz * 0.25); }
+  if (fx.wait) { ctx.globalAlpha = 0.6; ctx.font = (sz * 0.05) + 'px sans-serif'; ctx.fillText('…', W / 2 + sz * 0.33, H / 2 - sz * 0.2); }
+  if (fx.ball) {
+    P.ballVY += 0.0012; P.ballX += P.ballVX; P.ballY += P.ballVY;
+    if (P.ballY > 0.55) { P.ballY = 0.55; P.ballVY *= -0.85; }
+    if (Math.abs(P.ballX) > 0.8) P.ballVX *= -1;
+    ctx.globalAlpha = 1; ctx.fillStyle = '#ff7a59'; ctx.beginPath(); ctx.arc(W / 2 + P.ballX * W * 0.45, H / 2 + P.ballY * H * 0.4, sz * 0.03, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* =========================================================
+   MAIN LOOP
+   ========================================================= */
+let lastBrain = 0, lastHear = 0;
+function loop(t) {
+  const tn = now();
+  if (P.started) {
+    detect(t);
+    if (tn - lastHear > 33) { lastHear = tn; hear(); }
+    if (tn - lastBrain > 100) { lastBrain = tn; brain(); }
+  }
+  blend(tn); draw(tn);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* =========================================================
+   START (permissions need a tap on iPhone)
+   ========================================================= */
+let wakeLock = null;
+async function keepAwake() { try { if ('wakeLock' in navigator) { wakeLock = await navigator.wakeLock.request('screen'); } } catch (e) {} }
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') { keepAwake(); if (actx) actx.resume(); P.lastInteract = now(); }
+  else { save(true); }
+});
+
+const startEl = document.getElementById('start');
+if (S.born) {
+  document.getElementById('nameBox').style.display = 'none';
+  document.getElementById('startTitle').textContent = (S.name || '我') + ' 在睡觉';
+  document.getElementById('startText').textContent = '点一下叫醒它。';
+}
+document.getElementById('wakeBtn').addEventListener('click', async () => {
+  // Things that must happen directly inside the tap (iPhone rules)
+  actx = new (window.AudioContext || window.webkitAudioContext)();
+  actx.resume();
+  let motionAsk = null;
+  if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') motionAsk = DeviceMotionEvent.requestPermission().catch(() => 'denied');
+  keepAwake();
+  if (!S.born) {
+    S.born = now();
+    S.name = document.getElementById('petName').value.trim() || '波波';
+    S.owner = document.getElementById('ownerName').value.trim();
+    save(true);
+  }
+  startEl.classList.remove('open');
+  P.started = true;
+  chirp('happy');
+  // Motion
+  const mres = motionAsk ? await motionAsk : 'granted';
+  if (mres === 'granted') { addEventListener('devicemotion', onMotion); P.sys.motion = '运作中'; } else P.sys.motion = '没有权限';
+  // Camera + microphone
+  let stream = null;
+  const vopt = { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } };
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: vopt, audio: S.mic ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false } : false });
+  } catch (e) {
+    try { stream = await navigator.mediaDevices.getUserMedia({ video: vopt, audio: false }); P.sys.mic = '没有权限'; } catch (e2) { P.sys.cam = '没有权限：' + e2.message; }
+  }
+  if (stream) {
+    video.srcObject = stream;
+    try { await video.play(); } catch (e) {}
+    P.sys.cam = '运作中';
+    if (S.mic && stream.getAudioTracks().length) initMic(stream);
+    if (!S.mic) P.sys.mic = '已关闭';
+    initFace();
+  }
+  setTimeout(() => say('hello'), 600);
+});
+
+/* =========================================================
+   PANEL (status + settings)
+   ========================================================= */
+const panel = document.getElementById('panel');
+const $ = id => document.getElementById(id);
+for (let h = 0; h < 24; h++) { $('sNight').add(new Option(h + ':00', h)); $('sMorning').add(new Option(h + ':00', h)); }
+function openPanel() {
+  $('pTitle').textContent = S.name || '还没有名字';
+  $('pSub').textContent = '生日 ' + new Date(S.born || now()).toLocaleDateString('zh-CN') + ' · ' + STAGES[stage()];
+  $('pStats').innerHTML = '';
+  const stats = [[ageDays() + 1 + ' 天', '认识'], [Math.round(S.todaySec / 60) + ' 分', '今天陪伴'], [(S.totalSec / 3600).toFixed(1) + ' 小时', '总共陪伴'], [S.visits + ' 次', '今天见面']];
+  for (const [b, s] of stats) { const d = document.createElement('div'); const bb = document.createElement('b'); bb.textContent = b; const ss = document.createElement('span'); ss.textContent = s; d.append(bb, ss); $('pStats').append(d); }
+  $('pBars').innerHTML = '';
+  for (const [k, n] of [['happy', '开心'], ['energy', '精力'], ['bored', '无聊']]) {
+    const w = document.createElement('div'); const l = document.createElement('small'); l.textContent = n + ' ' + Math.round(S[k]);
+    const bar = document.createElement('div'); bar.className = 'bar'; const i = document.createElement('i'); i.style.width = Math.round(S[k]) + '%'; bar.append(i); w.append(l, bar); $('pBars').append(w);
+  }
+  $('pFirsts').innerHTML = '';
+  const fs = Object.values(S.firsts).sort((a, b) => a.t - b.t);
+  if (!fs.length) { const li = document.createElement('li'); li.textContent = '还没有纪录'; $('pFirsts').append(li); }
+  for (const f of fs) { const li = document.createElement('li'); li.textContent = new Date(f.t).toLocaleDateString('zh-CN') + ' ' + f.text; $('pFirsts').append(li); }
+  $('sName').value = S.name; $('sOwner').value = S.owner; $('sAlarm').value = S.alarm;
+  $('sNight').value = S.nightStart; $('sMorning').value = S.morning; $('sColor').value = S.color;
+  $('sMirror').checked = S.mirror; $('sSound').checked = S.sound; $('sMic').checked = S.mic;
+  $('pSys').textContent = '摄像头：' + P.sys.cam + ' · 脸部识别：' + P.sys.face + ' · 麦克风：' + P.sys.mic + ' · 动作感应：' + P.sys.motion;
+  $('focusBtn').textContent = P.focus ? '停止专注' : '陪我专注 25 分钟';
+  panel.classList.add('open');
+}
+$('menuBtn').addEventListener('click', openPanel);
+$('closePanel').addEventListener('click', () => panel.classList.remove('open'));
+$('sName').addEventListener('change', e => { S.name = e.target.value.trim() || S.name; save(true); });
+$('sOwner').addEventListener('change', e => { S.owner = e.target.value.trim(); save(true); });
+$('sAlarm').addEventListener('change', e => { S.alarm = e.target.value; S.alarmDay = ''; save(true); });
+$('sNight').addEventListener('change', e => { S.nightStart = +e.target.value; save(true); });
+$('sMorning').addEventListener('change', e => { S.morning = +e.target.value; save(true); });
+$('sColor').addEventListener('change', e => { S.color = +e.target.value; save(true); });
+$('sMirror').addEventListener('change', e => { S.mirror = e.target.checked; save(true); });
+$('sSound').addEventListener('change', e => { S.sound = e.target.checked; save(true); });
+$('sMic').addEventListener('change', e => { S.mic = e.target.checked; save(true); });
+$('focusBtn').addEventListener('click', () => {
+  if (P.focus) { P.focus = null; }
+  else { P.focus = { phase: 'focus', until: now() + 25 * 60000, away: false }; wake(); say('focusStart'); }
+  panel.classList.remove('open');
+});
+let resetArm = 0;
+$('resetBtn').addEventListener('click', e => {
+  if (now() - resetArm > 4000) { resetArm = now(); e.target.textContent = '再按一次确认（会忘记一切）'; return; }
+  localStorage.removeItem(KEY); location.reload();
+});
+addEventListener('pagehide', () => save(true));
+window.__pet = { P, S, react, say };
+</script>
+</body>
+</html>
