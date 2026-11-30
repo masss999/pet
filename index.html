@@ -90,6 +90,7 @@ ul{padding-left:18px;margin:6px 0;color:#cfc8bc}
     <label for="sYoff">人物上下位置</label><input id="sYoff" type="range" min="-0.3" max="0.3" step="0.01">
     <div class="tog"><span>用小女生角色<br><small>关掉就换回简单的脸</small></span><input type="checkbox" id="sL2D"></div>
     <div class="tog"><span>说话（中文语音）<br><small>关掉就只用叫声</small></span><input type="checkbox" id="sVoice"></div>
+    <label for="sVoiceSel">选声音（选女生的声音）</label><select id="sVoiceSel"></select>
     <label for="sPitch">声音高低（越右越像小女生）</label><input id="sPitch" type="range" min="1" max="2" step="0.05">
     <button class="b" id="testSound">测试声音</button>
     <div class="tog"><span>眼睛方向镜像<br><small>它看的方向跟你相反时，切换这个</small></span><input type="checkbox" id="sMirror"></div>
@@ -203,8 +204,13 @@ function pickVoice() {
   if (!('speechSynthesis' in window)) return;
   const vs = speechSynthesis.getVoices();
   const zh = vs.filter(v => /^zh/i.test(v.lang));
-  const girls = ['Tingting', 'Ting-Ting', 'Meijia', 'Mei-Jia', 'Sinji', 'Sin-ji', 'Lili', 'Yu-shu', 'Shasha', 'Xiaoxiao'];
-  voice = zh.find(v => girls.some(g => v.name.includes(g)) && /CN/i.test(v.lang)) || zh.find(v => girls.some(g => v.name.includes(g))) || zh.find(v => /CN/i.test(v.lang)) || zh[0] || null;
+  const girls = ['Tingting', 'Ting-Ting', '婷婷', 'Yu-shu', '语舒', 'Meijia', 'Mei-Jia', '美佳', 'Sinji', 'Sin-ji', '善怡', 'Shanshan', '珊珊', 'Lili', '莉莉', 'Lanlan', 'Xiaoxiao', 'Shasha', 'Female', '女'];
+  const boys = ['Li-Mu', 'Li-mu', '李牧', 'Yunjian', 'Han', 'Male', '男'];
+  const isGirl = v => girls.some(g => v.name.includes(g));
+  const notBoy = v => !boys.some(b => v.name.includes(b));
+  voice = (S.voiceName && vs.find(v => v.name === S.voiceName)) ||
+    zh.find(v => isGirl(v) && /CN/i.test(v.lang)) || zh.find(isGirl) ||
+    zh.find(v => notBoy(v) && /CN/i.test(v.lang)) || zh.find(notBoy) || zh[0] || null;
   P.sys.voice = voice ? voice.name + '（' + voice.lang + '）' : '找不到中文语音';
 }
 if ('speechSynthesis' in window) { speechSynthesis.onvoiceschanged = pickVoice; setTimeout(pickVoice, 300); }
@@ -984,6 +990,11 @@ function openPanel() {
   $('sName').value = S.name; $('sOwner').value = S.owner; $('sAlarm').value = S.alarm;
   $('sNight').value = S.nightStart; $('sMorning').value = S.morning; $('sColor').value = S.color;
   $('sVoice').checked = S.voice; $('sPitch').value = S.pitch;
+  const sel = $('sVoiceSel'); sel.innerHTML = '';
+  const vs = ('speechSynthesis' in window) ? speechSynthesis.getVoices() : [];
+  const list = vs.filter(v => /^zh/i.test(v.lang)).concat(vs.filter(v => !/^zh/i.test(v.lang) && /ja|en/i.test(v.lang)).slice(0, 0));
+  if (!list.length) sel.add(new Option('找不到中文语音', ''));
+  for (const v of list) { const o = new Option(v.name + '（' + v.lang + '）', v.name); if (voice && v.name === voice.name) o.selected = true; sel.add(o); }
   $('sZoom').value = S.zoom; $('sYoff').value = S.yoff; $('sL2D').checked = S.l2d;
   $('sMirror').checked = S.mirror; $('sSound').checked = S.sound; $('sMic').checked = S.mic;
   $('pSys').textContent = '角色：' + P.sys.l2d + ' · 语音：' + (P.sys.voice || '未找到') + ' · 声音：' + P.sys.audio + (actx ? '（' + actx.state + '）' : '') + ' · 摄像头：' + P.sys.cam + ' · 脸部识别：' + P.sys.face + ' · 麦克风：' + P.sys.mic + ' · 动作感应：' + P.sys.motion;
@@ -1006,6 +1017,7 @@ $('sYoff').addEventListener('input', e => { S.yoff = +e.target.value; save(true)
 $('sL2D').addEventListener('change', e => { S.l2d = e.target.checked; save(true); });
 $('testSound').addEventListener('click', () => { if (actx) { actx.resume(); chirp('happy'); } setTimeout(() => speak('嗨' + (S.owner ? '，' + S.owner : '') + '，我是' + (S.name || '波波') + '，你听得到我吗？'), 500); });
 $('sVoice').addEventListener('change', e => { S.voice = e.target.checked; save(true); });
+$('sVoiceSel').addEventListener('change', e => { S.voiceName = e.target.value; save(true); pickVoice(); speak('这个声音可以吗？'); });
 $('sPitch').addEventListener('change', e => { S.pitch = +e.target.value; save(true); speak('这样的声音可以吗？'); });
 $('focusBtn').addEventListener('click', () => {
   if (P.focus) { P.focus = null; }
